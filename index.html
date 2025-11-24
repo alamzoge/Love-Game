@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Operation: Dalia</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Orbitron:wght@500;700&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff003c;
+            --bg-dark: #050505;
+            --panel-bg: rgba(20, 20, 20, 0.95);
+            --border: #333;
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+
+        body {
+            margin: 0; height: 100vh;
+            background-color: var(--bg-dark);
+            color: white;
+            font-family: 'Cairo', sans-serif;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+        }
+
+        /* --- UI Elements العامة --- */
+        button { cursor: pointer; border: none; font-family: 'Orbitron', sans-serif; transition: 0.2s; position: relative; overflow: hidden; }
+        button::after { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: 0.5s; }
+        button:hover::after { left: 100%; }
+
+        /* --- 1. الشاشة الرئيسية (Start Menu) --- */
+        #main-menu {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #000 100%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100;
+        }
+
+        .game-title {
+            font-family: 'Orbitron', sans-serif; font-size: 3rem; color: var(--neon-cyan);
+            text-shadow: 0 0 20px var(--neon-cyan); margin-bottom: 50px; text-align: center;
+            letter-spacing: 5px; animation: pulseTitle 3s infinite;
+        }
+
+        .menu-btn {
+            background: transparent; border: 2px solid var(--neon-cyan); color: var(--neon-cyan);
+            padding: 15px 50px; font-size: 1.5rem; margin: 10px; width: 250px;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
+        }
+        .menu-btn:hover { background: var(--neon-cyan); color: #000; box-shadow: 0 0 30px var(--neon-cyan); transform: scale(1.05); }
+
+        /* --- نافذة الإعدادات (Settings Modal) --- */
+        #settings-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 200;
+            justify-content: center; align-items: center;
+        }
+
+        .settings-panel {
+            background: var(--panel-bg); border: 1px solid var(--neon-cyan);
+            padding: 30px; width: 90%; max-width: 400px; border-radius: 10px;
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.2);
+        }
+
+        .panel-header { color: var(--neon-cyan); font-family: 'Orbitron'; font-size: 1.5rem; margin-bottom: 20px; text-align: center; border-bottom: 1px solid #333; padding-bottom: 10px; }
+
+        .setting-row { margin-bottom: 20px; }
+        .setting-label { display: block; margin-bottom: 8px; color: #aaa; font-size: 0.9rem; }
+        
+        /* Sliders */
+        input[type=range] { width: 100%; accent-color: var(--neon-cyan); cursor: pointer; }
+
+        .lang-options { display: flex; gap: 10px; justify-content: center; }
+        .lang-select {
+            flex: 1; padding: 8px; background: #222; border: 1px solid #444; color: #fff;
+            font-family: 'Orbitron'; font-size: 0.8rem;
+        }
+        .lang-select.active { background: var(--neon-cyan); color: #000; border-color: var(--neon-cyan); }
+
+        .close-btn { width: 100%; background: #333; color: white; padding: 10px; margin-top: 20px; }
+        .close-btn:hover { background: var(--neon-pink); }
+
+        /* --- 2. شاشة البنك (The Heist) --- */
+        #bank-screen { display: none; height: 100%; flex-direction: column; background: #111; }
+        
+        .bank-visual { flex: 1; position: relative; overflow: hidden; border-bottom: 2px solid var(--neon-cyan); }
+        .bank-img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(50%) contrast(1.2); }
+        .scan-line { position: absolute; top: 0; left: 0; width: 100%; height: 5px; background: rgba(0, 243, 255, 0.5); box-shadow: 0 0 15px var(--neon-cyan); animation: scan 3s infinite linear; }
+
+        .keypad-container {
+            background: #0f0f0f; padding: 20px; border-top: 1px solid #333;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        .lcd-screen {
+            background: #000; color: var(--neon-cyan); font-family: 'Orbitron'; font-size: 2rem;
+            width: 100%; max-width: 400px; padding: 15px; text-align: center; margin-bottom: 20px;
+            border: 1px solid #333; border-radius: 5px; box-shadow: inset 0 0 10px rgba(0,243,255,0.1);
+        }
+
+        .keys-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 400px; }
+        .key {
+            padding: 15px; font-size: 1.5rem; background: #1a1a1a; color: white; border-radius: 8px;
+            box-shadow: 0 4px 0 #000;
+        }
+        .key:active { transform: translateY(4px); box-shadow: 0 0 0 #000; color: var(--neon-cyan); }
+        .key.enter { background: #004d00; }
+        .key.clear { background: #4d0000; }
+
+        .progress-bar { width: 100%; max-width: 400px; height: 5px; background: #333; margin-top: 15px; }
+        .progress-fill { height: 100%; width: 0%; background: var(--neon-cyan); transition: 0.3s; box-shadow: 0 0 10px var(--neon-cyan); }
+
+        /* --- 3. شاشة المقلب --- */
+        #vault-screen { display: none; width: 100%; height: 100%; background: #000; flex-direction: column; justify-content: center; align-items: center; position: relative; }
+        .empty-alert { font-size: 4rem; color: var(--neon-pink); font-family: 'Orbitron'; font-weight: bold; animation: shake 0.5s infinite; }
+        
+        /* التعديل الجديد: زر القلب */
+        #hidden-heart {
+            position: absolute;
+            bottom: 20%; /* رفعته قليلاً */
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 3rem; /* حجم أكبر */
+            color: #ff003c;
+            opacity: 0.3; /* وضوح أعلى */
+            cursor: pointer;
+            transition: 0.3s;
+            animation: heartPulse 1.5s infinite; /* ينبض باستمرار */
+        }
+        #hidden-heart:hover { opacity: 1; transform: translateX(-50%) scale(1.2); text-shadow: 0 0 30px #ff003c; }
+
+        /* --- 4. شاشة الرسالة --- */
+        #letter-screen {
+            display: none; width: 100%; height: 100%; background: radial-gradient(circle, #3a0000 0%, #000 100%);
+            padding: 20px; overflow-y: auto; text-align: center; justify-content: center; align-items: center;
+        }
+        .letter-paper {
+            background: rgba(0,0,0,0.7); border: 2px solid #d4af37; padding: 30px; border-radius: 15px;
+            max-width: 600px; margin: auto; animation: slideUp 2s;
+        }
+        .letter-text { font-size: 1.2rem; line-height: 1.8; color: #ddd; }
+        .highlight { color: #ff4d4d; font-weight: bold; }
+
+        /* Animations */
+        @keyframes pulseTitle { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        @keyframes scan { 0% { top: 0; } 100% { top: 100%; } }
+        @keyframes shake { 0% { transform: translate(1px, 1px); } 50% { transform: translate(-1px, -2px); } 100% { transform: translate(1px, -1px); } }
+        @keyframes slideUp { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes heartPulse { 0% { transform: translateX(-50%) scale(1); opacity: 0.3; } 50% { transform: translateX(-50%) scale(1.1); opacity: 0.6; } 100% { transform: translateX(-50%) scale(1); opacity: 0.3; } }
+
+    </style>
+</head>
+<body>
+
+    <audio id="bgm-suspense" loop src="suspense.mp3"></audio>
+    <audio id="bgm-romantic" loop src="romantic.mp3"></audio>
+    
+    <audio id="sfx-hover" src="hover.mp3"></audio>
+    <audio id="sfx-click" src="click.mp3"></audio>
+    <audio id="sfx-beep" src="beep.mp3"></audio>
+    <audio id="sfx-error" src="error.mp3"></audio>
+    <audio id="sfx-success" src="success.mp3"></audio>
+    <audio id="sfx-unlock" src="unlock.mp3"></audio>
+
+    <div id="main-menu">
+        <div class="game-title">BANK OF HEARTS</div>
+        <button class="menu-btn" onmouseenter="playSfx('hover')" onclick="startGame()">START HEIST</button>
+        <button class="menu-btn" onmouseenter="playSfx('hover')" onclick="openSettings()">SETTINGS</button>
+    </div>
+
+    <div id="settings-modal">
+        <div class="settings-panel">
+            <div class="panel-header" id="txt-settings-title">SYSTEM SETTINGS</div>
+            
+            <div class="setting-row">
+                <span class="setting-label" id="txt-lang-label">LANGUAGE / اللغة</span>
+                <div class="lang-options">
+                    <button class="lang-select active" onclick="setLang('ar', this)">ARABIC</button>
+                    <button class="lang-select" onclick="setLang('en', this)">ENGLISH</button>
+                    <button class="lang-select" onclick="setLang('ru', this)">RUSSIAN</button>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <span class="setting-label" id="txt-music-label">MUSIC VOLUME</span>
+                <input type="range" min="0" max="1" step="0.1" value="0.5" oninput="setVolume('music', this.value)">
+            </div>
+            
+            <div class="setting-row">
+                <span class="setting-label" id="txt-sfx-label">SFX VOLUME</span>
+                <input type="range" min="0" max="1" step="0.1" value="1" oninput="setVolume('sfx', this.value)">
+            </div>
+
+            <button class="close-btn" onclick="closeSettings()" id="txt-back-btn">BACK</button>
+        </div>
+    </div>
+
+    <div id="bank-screen">
+        <div class="bank-visual">
+            <div class="scan-line"></div>
+            <img src="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?q=80&w=2070&auto=format&fit=crop" class="bank-img">
+        </div>
+        
+        <div class="keypad-container">
+            <div class="lcd-screen" id="display">LOCKED</div>
+            <div class="keys-grid">
+                <button class="key" onclick="press(1)">1</button>
+                <button class="key" onclick="press(2)">2</button>
+                <button class="key" onclick="press(3)">3</button>
+                <button class="key" onclick="press(4)">4</button>
+                <button class="key" onclick="press(5)">5</button>
+                <button class="key" onclick="press(6)">6</button>
+                <button class="key" onclick="press(7)">7</button>
+                <button class="key" onclick="press(8)">8</button>
+                <button class="key" onclick="press(9)">9</button>
+                <button class="key clear" onclick="clearInput()">C</button>
+                <button class="key" onclick="press(0)">0</button>
+                <button class="key enter" onclick="checkCode()">↵</button>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="vault-screen">
+        <div class="empty-alert" id="txt-empty">EMPTY!</div>
+        <div style="color:#666; margin-top:10px;" id="txt-prank">Access Denied...</div>
+        <div id="hidden-heart" onclick="goToLove()">❤️</div>
+    </div>
+
+    <div id="letter-screen">
+        <div class="letter-paper">
+            <h1 style="color:#d4af37; font-family:'Playfair Display'">إلى داليا ❤️</h1>
+            <p class="letter-text">
+                داليا.. يا أجمل حقيقة في عالمي.<br><br>
+                خدعتك في الخزنة لأنني أردت أن أقول لكِ شيئاً واحداً: لا توجد خزنة في العالم، ولا بنك في الكون، يمكنه أن يسع قيمتكِ عندي. الكنز الحقيقي ليس ذهباً أو مالاً، الكنز هو <span class="highlight">أنتِ</span>.<br><br>
+                عيناكِ العسليتان هما الملاذ الذي أهرب إليه من تعب الأيام، وشعركِ الطويل هو ليلي وقصيدتي التي لا تنتهي. وجهكِ الملائكي الذي يحمل كل معاني البراءة والجمال، وجاذبيتكِ الطاغية التي تأسر قلبي وتجعلني لا أرى سواكِ.<br><br>
+                وجسدك المثير الذي يخطف أنفاسي، أنتِ بكل تفاصيلك فتنة وحب وحياة.<br><br>
+                المسافات بيننا مجرد أرقام، لكن قلوبنا متصلة برباط لا يقطعه شيء. أحبك بكل اللغات، وبكل كلمات السر.<br><br>
+                <b>أحبك يا أميرتي.</b>
+            </p>
+        </div>
+    </div>
+
+<script>
+    // --- Data & State ---
+    const codes = ['2009', '2011', '2024', '2810', '3434'];
+    let foundCodes = new Set();
+    let currentInput = "";
+    let currentLang = 'ar';
+    let volMusic = 0.5;
+    let volSfx = 1.0;
+
+    const texts = {
+        ar: {
+            start: "ابدأ المهمة", settings: "الإعدادات", title: "بنك القلوب",
+            setHeaders: "إعدادات النظام", lang: "اللغة", mus: "مستوى الموسيقى", sfx: "المؤثرات", back: "رجوع",
+            locked: "مغلق", empty: "فارغة!", prank: "خدعتك.. لا يوجد شيء هنا"
+        },
+        en: {
+            start: "START HEIST", settings: "SETTINGS", title: "BANK OF HEARTS",
+            setHeaders: "SYSTEM SETTINGS", lang: "LANGUAGE", mus: "MUSIC VOLUME", sfx: "SFX VOLUME", back: "BACK",
+            locked: "LOCKED", empty: "EMPTY!", prank: "Gotcha! Nothing here..."
+        },
+        ru: {
+            start: "НАЧАТЬ", settings: "НАСТРОЙКИ", title: "БАНК СЕРДЕЦ",
+            setHeaders: "НАСТРОЙКИ", lang: "ЯЗЫК", mus: "МУЗЫКА", sfx: "ЭФФЕКТЫ", back: "НАЗАД",
+            locked: "ЗАБЛОКИРОВАНО", empty: "ПУСТО!", prank: "Я обманул тебя..."
+        }
+    };
+
+    // --- Audio System ---
+    function playSfx(id) {
+        const audio = document.getElementById('sfx-' + id);
+        if(audio) {
+            audio.volume = volSfx;
+            audio.currentTime = 0;
+            audio.play().catch(e => {}); // Ignore interaction errors
+        }
+    }
+
+    function setVolume(type, val) {
+        if(type === 'music') {
+            volMusic = val;
+            document.getElementById('bgm-suspense').volume = val;
+            document.getElementById('bgm-romantic').volume = val;
+        } else {
+            volSfx = val;
+        }
+    }
+
+    // --- Menu Logic ---
+    function startGame() {
+        playSfx('click');
+        document.getElementById('main-menu').style.display = 'none';
+        document.getElementById('bank-screen').style.display = 'flex';
+        
+        const bgm = document.getElementById('bgm-suspense');
+        bgm.volume = volMusic;
+        bgm.play();
+    }
+
+    function openSettings() {
+        playSfx('click');
+        document.getElementById('settings-modal').style.display = 'flex';
+    }
+
+    function closeSettings() {
+        playSfx('click');
+        document.getElementById('settings-modal').style.display = 'none';
+    }
+
+    function setLang(lang, btn) {
+        playSfx('click');
+        currentLang = lang;
+        
+        // Update Buttons Visual
+        document.querySelectorAll('.lang-select').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        // Update Texts
+        const t = texts[lang];
+        document.querySelector('.game-title').innerText = t.title;
+        document.querySelectorAll('.menu-btn')[0].innerText = t.start;
+        document.querySelectorAll('.menu-btn')[1].innerText = t.settings;
+        document.getElementById('txt-settings-title').innerText = t.setHeaders;
+        document.getElementById('txt-lang-label').innerText = t.lang;
+        document.getElementById('txt-music-label').innerText = t.mus;
+        document.getElementById('txt-sfx-label').innerText = t.sfx;
+        document.getElementById('txt-back-btn').innerText = t.back;
+        document.getElementById('display').innerText = t.locked;
+        document.getElementById('txt-empty').innerText = t.empty;
+        document.getElementById('txt-prank').innerText = t.prank;
+
+        document.body.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+    }
+
+    // --- Game Logic ---
+    function press(num) {
+        playSfx('beep');
+        if(currentInput.length < 4) {
+            currentInput += num;
+            document.getElementById('display').innerText = "*".repeat(currentInput.length);
+        }
+    }
+
+    function clearInput() {
+        playSfx('click');
+        currentInput = "";
+        document.getElementById('display').innerText = texts[currentLang].locked;
+        document.getElementById('display').style.color = "var(--neon-cyan)";
+    }
+
+    function checkCode() {
+        const display = document.getElementById('display');
+        
+        if(codes.includes(currentInput)) {
+            if(!foundCodes.has(currentInput)) {
+                foundCodes.add(currentInput);
+                playSfx('success');
+                display.innerText = "ACCEPTED";
+                display.style.color = "#0f0";
+                
+                // Update Progress Bar
+                const pct = (foundCodes.size / 5) * 100;
+                document.getElementById('prog-fill').style.width = pct + "%";
+
+                if(foundCodes.size === 5) {
+                    setTimeout(openVault, 1000);
+                } else {
+                    setTimeout(clearInput, 800);
+                }
+            } else {
+                playSfx('error');
+                display.innerText = "USED";
+                display.style.color = "orange";
+                setTimeout(clearInput, 800);
+            }
+        } else {
+            playSfx('error');
+            display.innerText = "ERROR";
+            display.style.color = "red";
+            setTimeout(clearInput, 800);
+        }
+    }
+
+    function openVault() {
+        playSfx('unlock');
+        document.getElementById('bank-screen').style.display = 'none';
+        document.getElementById('vault-screen').style.display = 'flex';
+    }
+
+    function goToLove() {
+        // Crossfade Audio
+        const susp = document.getElementById('bgm-suspense');
+        const rom = document.getElementById('bgm-romantic');
+        
+        let fade = setInterval(() => {
+            if(susp.volume > 0.1) susp.volume -= 0.1;
+            else {
+                clearInterval(fade);
+                susp.pause();
+                rom.volume = volMusic;
+                rom.play();
+            }
+        }, 200);
+
+        document.getElementById('vault-screen').style.display = 'none';
+        document.getElementById('letter-screen').style.display = 'flex';
+    }
+    
+    // Init
+    setLang('ar', document.querySelector('.lang-select')); // Default AR
+
+</script>
+</body>
+</html>
